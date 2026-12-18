@@ -17,6 +17,9 @@ Tick an item when done (with date/commit), remove it at the next cleanup.
   - SSH key upload (`POST /2.0/users/{uuid}/ssh-keys`) and the exact API token scope name (UI hint says
     "SSH keys (write)").
 - [ ] Hosting accounts on Linux/macOS (only tested on Windows with GCM + embedded PortableGit).
+- [ ] Submodule accounts in the app (2026-12-18, only the git side was checked: `-c` order with a fake helper, real
+  clone with the parent's account): clone a repo whose submodule needs another GitLab account → submodule context
+  menu `Change URL / Account` → pick it → `Update` succeeds and the submodule's config holds that account.
 - [ ] History header: look at the spacing of `Navigate to HEAD` / `Focus on Current Branch` after `Advanced Options`
   (`Views/Histories.axaml`, `Margin="10,0,0,0"`) in the running app (2026-11-17).
 

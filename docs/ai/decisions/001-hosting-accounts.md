@@ -13,6 +13,17 @@
 - Binding an account to a remote uses plain git config: `credential.https://<host>.username` for HTTPS,
   `remote.<name>.sshkey` for SSH, optionally the account's name/email as `user.name` / `user.email`.
 - SSH remotes without their own key use the key of the **only** account of their host that has one.
+- Submodules inherit the parent's binding (2026-12-18): `Commands.Submodule` (`add` / `update`) passes the parent's
+  local `credential.*.username` entries as `-c` options (git hands them down to the submodule clones, nested ones
+  included, while the parent's local config is not read there), then copies them into each updated submodule's own
+  config when it has none, so later fetch/pull/push inside the submodule use the same account. Without this, with
+  several accounts of one host, GCM picked another account and GitLab answered `repository not found`.
+- A submodule needing **another** account is bound from the parent (submodule context menu `Change URL / Account`,
+  `ViewModels.ChangeSubmoduleUrl`), because a submodule that failed to clone is an empty folder that can not be
+  opened: the parent gets `credential.<submodule url>.username` (git's urlmatch, path included), and the submodule's
+  own `credential.https://<host>.username` too when it is already cloned. Git's credential code keeps the **last**
+  matching entry (checked by hand), so `Commands.Submodule` sorts the `-c` options shortest key first (host-only
+  before URL-specific); copying into a submodule uses `git config --get-urlmatch` (most specific wins).
 
 ## Why
 

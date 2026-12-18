@@ -133,7 +133,8 @@
   <x:String x:Key="Text.ChangeDisplayMode.Grid" xml:space="preserve">Show as File and Dir List</x:String>
   <x:String x:Key="Text.ChangeDisplayMode.List" xml:space="preserve">Show as Path List</x:String>
   <x:String x:Key="Text.ChangeDisplayMode.Tree" xml:space="preserve">Show as Filesystem Tree</x:String>
-  <x:String x:Key="Text.ChangeSubmoduleUrl" xml:space="preserve">Change Submodule's URL</x:String>
+  <x:String x:Key="Text.ChangeSubmoduleUrl" xml:space="preserve">Change Submodule's URL / Account</x:String>
+  <x:String x:Key="Text.ChangeSubmoduleUrl.Account.Placeholder" xml:space="preserve">Same as the parent repository</x:String>
   <x:String x:Key="Text.ChangeSubmoduleUrl.Submodule" xml:space="preserve">Submodule:</x:String>
   <x:String x:Key="Text.ChangeSubmoduleUrl.URL" xml:space="preserve">URL:</x:String>
   <x:String x:Key="Text.Checkout" xml:space="preserve">Checkout Branch</x:String>
@@ -1070,7 +1071,7 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.Submodule.RelativePath.Placeholder" xml:space="preserve">Relative folder to store this module.</x:String>
   <x:String x:Key="Text.Submodule.Remove" xml:space="preserve">Delete</x:String>
   <x:String x:Key="Text.Submodule.SetBranch" xml:space="preserve">Set Branch</x:String>
-  <x:String x:Key="Text.Submodule.SetURL" xml:space="preserve">Change URL</x:String>
+  <x:String x:Key="Text.Submodule.SetURL" xml:space="preserve">Change URL / Account</x:String>
   <x:String x:Key="Text.Submodule.Status" xml:space="preserve">STATUS</x:String>
   <x:String x:Key="Text.Submodule.Status.Modified" xml:space="preserve">modified</x:String>
   <x:String x:Key="Text.Submodule.Status.NotInited" xml:space="preserve">not initialized</x:String>

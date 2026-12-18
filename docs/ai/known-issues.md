@@ -41,6 +41,12 @@ Why it works this way: [`decisions/001-hosting-accounts.md`](decisions/001-hosti
   accounts (the last one wins).
 - Unbinding an account does not revert `user.name` / `user.email` that were applied from it.
 - Unbinding an account of an SSH remote keeps its `remote.<name>.sshkey`.
+- Submodules inherit the parent's HTTPS account unless one is set for their URL with `Change URL / Account`
+  (submodule context menu). Only HTTPS URLs: an SSH submodule still uses the default SSH key/agent. Only the
+  submodules named in the update get the binding copied into their config; nested ones only receive it through `-c`
+  while being cloned, and their own account can not be set from the top repository.
+- Clearing the account in `Change URL / Account` removes it from the parent only; an already cloned submodule keeps
+  its own `credential.https://<host>.username`.
 
 ## Commit/Pull/Push all submodules
 

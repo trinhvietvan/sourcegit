@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -14,17 +16,23 @@ namespace SourceGit.Commands
 
         public async Task<bool> AddAsync(string url, string relativePath, bool recursive)
         {
-            Args = $"-c protocol.file.allow=always submodule add {url.Quoted()} {relativePath.Quoted()}";
+            var credentials = await QueryCredentialUsernamesAsync().ConfigureAwait(false);
+            var credentialArgs = BuildCredentialArgs(credentials);
+
+            Args = $"-c protocol.file.allow=always {credentialArgs}submodule add {url.Quoted()} {relativePath.Quoted()}";
 
             var succ = await ExecAsync().ConfigureAwait(false);
             if (!succ)
                 return false;
 
             if (recursive)
-                Args = $"submodule update --init --recursive -- {relativePath.Quoted()}";
+                Args = $"{credentialArgs}submodule update --init --recursive -- {relativePath.Quoted()}";
             else
-                Args = $"submodule update --init -- {relativePath.Quoted()}";
-            return await ExecAsync().ConfigureAwait(false);
+                Args = $"{credentialArgs}submodule update --init -- {relativePath.Quoted()}";
+
+            succ = await ExecAsync().ConfigureAwait(false);
+            await InheritCredentialUsernamesAsync(credentials, [relativePath]).ConfigureAwait(false);
+            return succ;
         }
 
         public async Task<bool> SetURLAsync(string path, string url)
@@ -45,7 +53,10 @@ namespace SourceGit.Commands
 
         public async Task<bool> UpdateAsync(List<string> modules, bool init, bool recursive, bool useRemote)
         {
+            var credentials = await QueryCredentialUsernamesAsync().ConfigureAwait(false);
+
             var builder = new StringBuilder();
+            builder.Append(BuildCredentialArgs(credentials));
             builder.Append("submodule update");
 
             if (init)
@@ -62,7 +73,10 @@ namespace SourceGit.Commands
             }
 
             Args = builder.ToString();
-            return await ExecAsync().ConfigureAwait(false);
+
+            var succ = await ExecAsync().ConfigureAwait(false);
+            await InheritCredentialUsernamesAsync(credentials, modules).ConfigureAwait(false);
+            return succ;
         }
 
         public async Task<bool> DeinitAsync(string module, bool force)
@@ -75,6 +89,83 @@ namespace SourceGit.Commands
         {
             Args = $"rm -rf {module.Quoted()}";
             return await ExecAsync().ConfigureAwait(false);
+        }
+
+        /// <summary>
+        ///     The `credential.<url>.username` entries of the parent repository (set when binding a hosting account to a
+        ///     remote). Git clones a submodule as a separate repository that does not read the parent's config, so with
+        ///     several accounts on the same host the credential helper would pick another account than the parent's.
+        /// </summary>
+        private async Task<List<KeyValuePair<string, string>>> QueryCredentialUsernamesAsync()
+        {
+            Args = @"config --local --get-regexp ""^credential\..+\.username$""";
+
+            var rs = await ReadToEndAsync().ConfigureAwait(false);
+            var entries = new List<KeyValuePair<string, string>>();
+            if (!rs.IsSuccess)
+                return entries;
+
+            var lines = rs.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            foreach (var line in lines)
+            {
+                var parts = line.Split(' ', 2);
+                if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
+                    entries.Add(new(parts[0], parts[1].Trim()));
+            }
+
+            // For a URL matched by several entries, git's credential code takes the LAST one (not the most specific), so
+            // put host-only entries first and the ones of one repository URL (a submodule's own account) after them.
+            entries.Sort((l, r) => l.Key.Length.CompareTo(r.Key.Length));
+            return entries;
+        }
+
+        /// <summary>
+        ///     `-c` options are passed down by git to the submodule clones (and nested ones), unlike the local config.
+        /// </summary>
+        private static string BuildCredentialArgs(List<KeyValuePair<string, string>> credentials)
+        {
+            var builder = new StringBuilder();
+            foreach (var (key, value) in credentials)
+                builder.Append("-c ").Append($"{key}={value}".Quoted()).Append(' ');
+
+            return builder.ToString();
+        }
+
+        /// <summary>
+        ///     Binds each updated submodule (when it has no account of its own yet) to the parent's account for its URL:
+        ///     the one set for that exact URL (`Change URL / Account`) or else the one of its host. Later fetch/pull/push run
+        ///     inside the submodule then use the same account.
+        /// </summary>
+        private async Task InheritCredentialUsernamesAsync(List<KeyValuePair<string, string>> credentials, List<string> modules)
+        {
+            if (credentials.Count == 0)
+                return;
+
+            foreach (var module in modules)
+            {
+                var fullpath = Path.GetFullPath(Path.Combine(WorkingDirectory, module));
+                if (!File.Exists(Path.Combine(fullpath, ".git")) && !Directory.Exists(Path.Combine(fullpath, ".git")))
+                    continue;
+
+                Args = $"-C {fullpath.Quoted()} config --get remote.origin.url";
+                var url = (await ReadToEndAsync().ConfigureAwait(false)).StdOut.Trim();
+                if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || !Models.Remote.TryGetHost(url, out var host))
+                    continue;
+
+                var key = $"credential.https://{host}.username";
+                Args = $"-C {fullpath.Quoted()} config --local --get {key.Quoted()}";
+                if (!string.IsNullOrWhiteSpace((await ReadToEndAsync().ConfigureAwait(false)).StdOut))
+                    continue;
+
+                // `--get-urlmatch` (run in the parent) picks the most specific `credential.<url>.username`.
+                Args = $"config --get-urlmatch credential.username {url.Quoted()}";
+                var username = (await ReadToEndAsync().ConfigureAwait(false)).StdOut.Trim();
+                if (string.IsNullOrEmpty(username))
+                    continue;
+
+                Args = $"-C {fullpath.Quoted()} config --local {key.Quoted()} {username.Quoted()}";
+                await ExecAsync().ConfigureAwait(false);
+            }
         }
     }
 }
