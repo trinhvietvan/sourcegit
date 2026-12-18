@@ -20,6 +20,7 @@ Tick an item when done (with date/commit), remove it at the next cleanup.
 - [ ] Submodule accounts in the app (2026-12-18, only the git side was checked: `-c` order with a fake helper, real
   clone with the parent's account): clone a repo whose submodule needs another GitLab account → submodule context
   menu `Change URL / Account` → pick it → `Update` succeeds and the submodule's config holds that account.
+  Same with `Add Submodule` → `Account` (also: a failed add with an account leaves no `credential.<url>.username`).
 - [ ] History header: look at the spacing of `Navigate to HEAD` / `Focus on Current Branch` after `Advanced Options`
   (`Views/Histories.axaml`, `Margin="10,0,0,0"`) in the running app (2026-11-17).
 

@@ -20,7 +20,7 @@ namespace SourceGit.ViewModels
             set
             {
                 if (SetProperty(ref _url, value, true))
-                    Account.SetURL(GetHTTPSURL(value), false);
+                    Account.SetURL(Commands.Submodule.GetCredentialURL(value), false);
             }
         }
 
@@ -53,7 +53,7 @@ namespace SourceGit.ViewModels
         public override async Task<bool> Sure()
         {
             var urlChanged = !_url.Equals(Submodule.URL, StringComparison.Ordinal);
-            var newBinding = string.IsNullOrEmpty(GetHTTPSURL(_url)) ? null : Account.Selected?.Username;
+            var newBinding = string.IsNullOrEmpty(Commands.Submodule.GetCredentialURL(_url)) ? null : Account.Selected?.Username;
             if (!urlChanged && string.Equals(newBinding, _boundUsername, StringComparison.Ordinal))
                 return true;
 
@@ -78,12 +78,12 @@ namespace SourceGit.ViewModels
 
         private async Task LoadAccountAsync()
         {
-            var url = GetHTTPSURL(_url);
+            var url = Commands.Submodule.GetCredentialURL(_url);
             Account.SetURL(url, false);
             if (string.IsNullOrEmpty(url))
                 return;
 
-            var username = await new Commands.Config(_repo.FullPath).GetAsync(GetCredentialUsernameKey(url));
+            var username = await new Commands.Config(_repo.FullPath).GetAsync(Commands.Submodule.GetCredentialUsernameKey(url));
             if (string.IsNullOrEmpty(username))
                 return;
 
@@ -91,25 +91,25 @@ namespace SourceGit.ViewModels
             _boundUsername = username;
 
             // The user may have typed another URL meanwhile.
-            if (url.Equals(GetHTTPSURL(_url), StringComparison.Ordinal))
+            if (url.Equals(Commands.Submodule.GetCredentialURL(_url), StringComparison.Ordinal))
                 Account.Selected = Account.Accounts.Find(x => x.Username.Equals(username, StringComparison.Ordinal));
         }
 
         private async Task ApplyAccountAsync(string username, Models.ICommandLog log)
         {
-            var url = GetHTTPSURL(_url);
+            var url = Commands.Submodule.GetCredentialURL(_url);
 
             // The binding follows the URL: drop the one of the old URL.
             if (!string.IsNullOrEmpty(_boundURL) && !_boundURL.Equals(url, StringComparison.Ordinal))
-                await new Commands.Config(_repo.FullPath).Use(log).SetAsync(GetCredentialUsernameKey(_boundURL), null);
+                await new Commands.Config(_repo.FullPath).Use(log).SetAsync(Commands.Submodule.GetCredentialUsernameKey(_boundURL), null);
 
             if (string.IsNullOrEmpty(url))
                 return;
 
             if (!string.IsNullOrEmpty(username))
-                await new Commands.Config(_repo.FullPath).Use(log).SetAsync(GetCredentialUsernameKey(url), username);
+                await new Commands.Config(_repo.FullPath).Use(log).SetAsync(Commands.Submodule.GetCredentialUsernameKey(url), username);
             else if (url.Equals(_boundURL, StringComparison.Ordinal))
-                await new Commands.Config(_repo.FullPath).Use(log).SetAsync(GetCredentialUsernameKey(url), null);
+                await new Commands.Config(_repo.FullPath).Use(log).SetAsync(Commands.Submodule.GetCredentialUsernameKey(url), null);
 
             // Already cloned: its own config decides for fetch/pull/push run inside it.
             var fullpath = Path.GetFullPath(Path.Combine(_repo.FullPath, Submodule.Path));
@@ -117,19 +117,6 @@ namespace SourceGit.ViewModels
                 Models.Remote.TryGetHost(url, out var host) &&
                 (File.Exists(Path.Combine(fullpath, ".git")) || Directory.Exists(Path.Combine(fullpath, ".git"))))
                 await new Commands.Config(fullpath).Use(log).SetAsync($"credential.https://{host}.username", username);
-        }
-
-        private static string GetHTTPSURL(string url)
-        {
-            if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                return null;
-
-            return url.Trim().TrimEnd('/');
-        }
-
-        private static string GetCredentialUsernameKey(string url)
-        {
-            return $"credential.{url}.username";
         }
 
         private readonly Repository _repo;

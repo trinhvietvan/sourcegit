@@ -18,12 +18,14 @@
   included, while the parent's local config is not read there), then copies them into each updated submodule's own
   config when it has none, so later fetch/pull/push inside the submodule use the same account. Without this, with
   several accounts of one host, GCM picked another account and GitLab answered `repository not found`.
-- A submodule needing **another** account is bound from the parent (submodule context menu `Change URL / Account`,
-  `ViewModels.ChangeSubmoduleUrl`), because a submodule that failed to clone is an empty folder that can not be
+- A submodule needing **another** account is bound from the parent (`Account` of `Add Submodule`, or the submodule
+  context menu `Change URL / Account`, `ViewModels.ChangeSubmoduleUrl`), because a submodule that failed to clone is an empty folder that can not be
   opened: the parent gets `credential.<submodule url>.username` (git's urlmatch, path included), and the submodule's
   own `credential.https://<host>.username` too when it is already cloned. Git's credential code keeps the **last**
   matching entry (checked by hand), so `Commands.Submodule` sorts the `-c` options shortest key first (host-only
   before URL-specific); copying into a submodule uses `git config --get-urlmatch` (most specific wins).
+  `Add Submodule` writes the binding **before** `git submodule add` (so the clone uses it) and restores the previous
+  value when nothing was cloned (2026-12-18).
 
 ## Why
 

@@ -12,7 +12,11 @@ namespace SourceGit.ViewModels
         public string Url
         {
             get => _url;
-            set => SetProperty(ref _url, value, true);
+            set
+            {
+                if (SetProperty(ref _url, value, true))
+                    Account.SetURL(Commands.Submodule.GetCredentialURL(value), false);
+            }
         }
 
         public string RelativePath
@@ -26,6 +30,15 @@ namespace SourceGit.ViewModels
             get;
             set;
         }
+
+        /// <summary>
+        ///     Account to clone the submodule with (HTTPS only), for a submodule that the parent's account can not read.
+        ///     Kept in the parent as `credential.<url>.username`, like `Change URL / Account` does.
+        /// </summary>
+        public AccountSelector Account
+        {
+            get;
+        } = new AccountSelector();
 
         public AddSubmodule(Repository repo)
         {
@@ -59,9 +72,26 @@ namespace SourceGit.ViewModels
                     relativePath = Path.GetFileName(_url);
             }
 
+            // Bound before adding: `Commands.Submodule` passes it to the clone (and copies it into the submodule's config).
+            var credentialURL = Commands.Submodule.GetCredentialURL(_url);
+            var username = string.IsNullOrEmpty(credentialURL) ? null : Account.Selected?.Username;
+            var credentialKey = string.IsNullOrEmpty(username) ? null : Commands.Submodule.GetCredentialUsernameKey(credentialURL);
+            var previousUsername = string.Empty;
+            if (credentialKey != null)
+            {
+                previousUsername = await new Commands.Config(_repo.FullPath).GetAsync(credentialKey);
+                await new Commands.Config(_repo.FullPath).Use(log).SetAsync(credentialKey, username);
+            }
+
             var succ = await new Commands.Submodule(_repo.FullPath)
                 .Use(log)
                 .AddAsync(_url, relativePath, Recursive);
+
+            // Not cloned: do not leave this account bound to a URL that was not added (a retry may pick another one).
+            var fullpath = Path.GetFullPath(Path.Combine(_repo.FullPath, relativePath));
+            var cloned = File.Exists(Path.Combine(fullpath, ".git")) || Directory.Exists(Path.Combine(fullpath, ".git"));
+            if (!succ && !cloned && credentialKey != null && !username.Equals(previousUsername, StringComparison.Ordinal))
+                await new Commands.Config(_repo.FullPath).Use(log).SetAsync(credentialKey, previousUsername);
 
             log.Complete();
             return succ;

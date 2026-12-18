@@ -92,6 +92,27 @@ namespace SourceGit.Commands
         }
 
         /// <summary>
+        ///     The submodule URL as it is written in `credential.<url>.username`, or null when it is not an HTTPS URL (only
+        ///     those go through the credential helper).
+        /// </summary>
+        public static string GetCredentialURL(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return url.Trim().TrimEnd('/');
+        }
+
+        /// <summary>
+        ///     Key of the account bound to one submodule URL in the parent (git's urlmatch, path included), which takes
+        ///     precedence over the parent's host-wide account when cloning/updating (see `QueryCredentialUsernamesAsync`).
+        /// </summary>
+        public static string GetCredentialUsernameKey(string credentialURL)
+        {
+            return $"credential.{credentialURL}.username";
+        }
+
+        /// <summary>
         ///     The `credential.<url>.username` entries of the parent repository (set when binding a hosting account to a
         ///     remote). Git clones a submodule as a separate repository that does not read the parent's config, so with
         ///     several accounts on the same host the credential helper would pick another account than the parent's.
